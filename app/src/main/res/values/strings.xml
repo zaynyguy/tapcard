@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">tapcard</string>
+    <string name="service_name">tapcard link sharing</string>
+    <string name="aid_name">NFC link tag</string>
+</resources>
