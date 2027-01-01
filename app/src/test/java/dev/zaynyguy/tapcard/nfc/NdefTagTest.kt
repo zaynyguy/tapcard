@@ -2,6 +2,8 @@ package dev.zaynyguy.tapcard.nfc
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NdefTagTest {
@@ -39,6 +41,26 @@ class NdefTagTest {
 
     @Test fun nothingCanBeReadBeforeSelecting() {
         assertArrayEquals(NdefTag.NOT_FOUND, NdefTag("https://a.example").reply(hex("00B0000002")))
+    }
+
+    @Test fun knowsWhenTheWholeLinkWasRead() {
+        val tag = NdefTag("https://example.com/" + "a".repeat(100))
+        assertFalse(tag.wasRead)
+        read(tag)
+        assertTrue(tag.wasRead)
+        tag.reset()
+        assertFalse(tag.wasRead)
+    }
+
+    @Test fun aReadThatStopsEarlyDoesNotCount() {
+        val tag = NdefTag("https://example.com/" + "a".repeat(100))
+        tag.reply(hex("00A4040007D276000085010100"))
+        tag.reply(hex("00A4000C02E103"))
+        tag.reply(hex("00B000000F"))
+        tag.reply(hex("00A4000C02E104"))
+        tag.reply(hex("00B0000002"))
+        tag.reply(hex("00B000023B"))
+        assertFalse(tag.wasRead)
     }
 
     @Test fun writingIsRefused() {

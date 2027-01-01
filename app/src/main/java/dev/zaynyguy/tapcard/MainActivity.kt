@@ -13,6 +13,7 @@ import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.cardemulation.CardEmulation
 import android.nfc.tech.Ndef
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -69,6 +70,7 @@ class MainActivity : Activity() {
             addView(label("SHARING NOW", 12f, Color.parseColor("#FFD9CE")))
             addView(shared, spaced(10))
             addView(label("Hold the other phone to the back of this one.", 14f, Color.WHITE), spaced(18))
+            addView(label("iPhone: touch its top edge here, with its screen on and camera closed.", 14f, Color.WHITE), spaced(6))
         }
 
         sendPage = column().apply {
@@ -230,13 +232,34 @@ class MainActivity : Activity() {
             adapter.enableReaderMode(this, NfcAdapter.ReaderCallback { read(it) }, flags, null)
         } else {
             CardEmulation.getInstance(adapter).setPreferredService(this, ComponentName(this, TagService::class.java))
+            setListenOnly(adapter, true)
+            TagService.onTap = { complete ->
+                if (complete) say("Link read. On an iPhone, tap the notification that appears.", GOOD)
+                else say("A phone connected but left too soon. Hold it still.", ACCENT)
+            }
         }
     }
 
     private fun stopRadio() {
         val adapter = NfcAdapter.getDefaultAdapter(this) ?: return
-        if (receiving) adapter.disableReaderMode(this)
-        else CardEmulation.getInstance(adapter).unsetPreferredService(this)
+        if (receiving) {
+            adapter.disableReaderMode(this)
+        } else {
+            TagService.onTap = null
+            setListenOnly(adapter, false)
+            CardEmulation.getInstance(adapter).unsetPreferredService(this)
+        }
+    }
+
+    /** While sending, stop this phone looking for tags itself, which can get in the way of an iPhone. Android 15+. */
+    private fun setListenOnly(adapter: NfcAdapter, on: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        try {
+            if (on) adapter.setDiscoveryTechnology(this, NfcAdapter.FLAG_READER_DISABLE, NfcAdapter.FLAG_LISTEN_KEEP)
+            else adapter.resetDiscoveryTechnology(this)
+        } catch (e: RuntimeException) {
+            // Sending still works without this.
+        }
     }
 
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
