@@ -10,6 +10,10 @@ class NdefTag(link: String) {
     private var appSelected = false
     private var selected: ByteArray? = null
 
+    /** True once the reader has the whole link. What it does with it is then up to that phone. */
+    var wasRead = false
+        private set
+
     init {
         val message = uriRecord(link)
         require(message.size <= MAX_MESSAGE) { "Link is too long" }
@@ -35,6 +39,7 @@ class NdefTag(link: String) {
     fun reset() {
         appSelected = false
         selected = null
+        wasRead = false
     }
 
     private fun select(c: ByteArray): ByteArray {
@@ -62,7 +67,9 @@ class NdefTag(link: String) {
         val offset = ((c[2].toInt() and 0xFF) shl 8) or (c[3].toInt() and 0xFF)
         if (offset >= data.size) return BAD_OFFSET
         val wanted = (c[4].toInt() and 0xFF).let { if (it == 0) 256 else it }
-        return data.copyOfRange(offset, minOf(data.size, offset + wanted)) + OK
+        val end = minOf(data.size, offset + wanted)
+        if (data === file && end == data.size) wasRead = true
+        return data.copyOfRange(offset, end) + OK
     }
 
     companion object {

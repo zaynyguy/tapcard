@@ -10,14 +10,21 @@ class TagService : HostApduService() {
 
     override fun processCommandApdu(commandApdu: ByteArray, extras: Bundle?): ByteArray {
         val current = tag ?: NdefTag(savedLink(this)).also { tag = it }
-        return current.reply(commandApdu)
+        val readBefore = current.wasRead
+        val reply = current.reply(commandApdu)
+        if (current.wasRead && !readBefore) onTap?.invoke(true)
+        return reply
     }
 
     override fun onDeactivated(reason: Int) {
+        if (tag?.wasRead == false) onTap?.invoke(false)
         tag = null // the next tap reads the latest saved link
     }
 
     companion object {
+        /** Set by the open Send screen: true when a phone has read the whole link, false when it left too soon. */
+        var onTap: ((Boolean) -> Unit)? = null
+
         private const val PREFS = "card"
         private const val KEY = "link"
         private const val DEFAULT = "https://example.com"
